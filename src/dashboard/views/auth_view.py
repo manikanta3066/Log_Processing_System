@@ -1,6 +1,7 @@
 import streamlit as st
 import auth
 import otp_utils
+from datetime import datetime, timedelta
 
 # --- CALLBACKS FOR INSTANT TRANSITIONS ---
 def handle_send_otp():
@@ -57,7 +58,18 @@ def handle_back_to_login():
     st.session_state.pop("fp_otp_val", None)
     st.session_state.pop("fp_email_val", None)
 
-def login_page():
+    st.session_state.pop("fp_email_val", None)
+
+import extra_streamlit_components as stx
+
+def get_manager():
+    return stx.CookieManager(key="auth_cookie_manager")
+
+def login_page(cookie_manager=None):
+    # Cookie logic now handled in app.py
+    if cookie_manager is None:
+        cookie_manager = stx.CookieManager(key="auth_cookie_manager")
+
     # Initialize Auth Mode
     if "auth_mode" not in st.session_state:
         st.session_state.auth_mode = "login"
@@ -105,7 +117,7 @@ def login_page():
                 # Remember Me & Forgot Password
                 c_rem, c_forgot = st.columns(2)
                 with c_rem:
-                        st.checkbox("Remember me")
+                        remember_me = st.checkbox("Remember me")
                 with c_forgot:
                         # Use button for correct state transition
                         if st.form_submit_button("Forgot password?", type="secondary", use_container_width=True):
@@ -123,6 +135,14 @@ def login_page():
                     real_username = auth.get_canonical_username(username)
                     st.session_state.username = real_username
                     st.session_state.user_email = auth.get_user_email(real_username)
+                    
+                    if remember_me:
+                        cookie_manager.set('auth_username', real_username, expires_at=datetime.now() + timedelta(days=30))
+                    
+                    # Force scroll to top
+                    import streamlit.components.v1 as components
+                    components.html("<script>window.parent.document.querySelector('section.main').scrollTo(0, 0);</script>", height=0)
+                    
                     st.rerun()
                 else:
                     st.error("Incorrect username or password")

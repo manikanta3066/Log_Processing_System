@@ -15,6 +15,13 @@ from pathlib import Path
 import alerts
 import auth
 import otp_utils
+from auth import init_db   # or from dashboard.auth import init_db (as per your project)
+
+# 1️⃣ Initialize DB first
+init_db()
+
+# 2️⃣ TEMP DEBUG (add just below init_db)
+st.write("DB exists:", os.path.exists("data/users.db"))
 
 # --- CONFIGURATION & STYLING ---
 # Page configuration
@@ -26,38 +33,298 @@ st.set_page_config(
 
 # Custom CSS for "Clean Corporate/Enterprise" Light UI
 def load_css(file_name):
+    # Base CSS
     with open(file_name) as f:
         st.markdown(f'<style>{f.read()}</style>', unsafe_allow_html=True)
+    
+    # Dynamic Theme Overrides
+    
+    theme_mode = st.session_state.get("theme_mode", "Light")
+    primary_color = st.session_state.get("primary_color", "#0D9488")
+    
+    # 2. Primary Color Global Override
+    color_css = f"""
+    :root {{
+        --primary-color: {primary_color};
+    }}
+    """
+    
+    
+    # 1. Dark Mode Variables (Override CSS Variables)
+    dark_css = ""
+    if theme_mode == "Dark":
+        dark_css = """
+        :root {
+            /* Main Background: Deep Blue-Green / Dark Teal */
+            --bg-color: #0B1215; 
+            
+            /* Secondary/Sidebar: Slightly lighter/different tone */
+            --bg-secondary: #0F191E;
+            
+            /* Cards: Lighter shade of the background for depth */
+            --card-bg: #162226;
+            
+            /* Text: Soft Off-White (Primary) & Muted Cyan/Gray (Secondary) */
+            --text-title: #ECFEFF; /* Cyan 50 */
+            --text-body: #CFFAFE; /* Cyan 100 */
+            --text-muted: #67E8F9; /* Cyan 300 - acting as muted/secondary */
+            
+            /* Borders: Subtle, low-contrast */
+            --border-color: #20353B;
+            --border-hover: #29454D;
+            
+            /* Shadows: Soft glow effect */
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.6);
+            
+            /* Accents overridden for Dark Mode visibility */
+            --color-success: #34D399; /* Emerald 400 (Soft Green) */
+            --color-warning: #FBBF24; /* Amber 400 (Low saturation yellow-orange) */
+            --color-error: #F87171;   /* Red 400 (Muted Red) */
+            --color-info: #38BDF8;    /* Sky 400 */
+            
+            /* Backgrounds for Badges/Alerts */
+            --bg-success-light: rgba(52, 211, 153, 0.15);
+            --bg-warning-light: rgba(251, 191, 36, 0.15);
+            --bg-error-light: rgba(248, 113, 113, 0.15);
+            --bg-info-light: rgba(56, 189, 248, 0.15);
+        }
+        
+        /* Dashboard Specific Overrides */
+        .stApp { 
+            background-color: var(--bg-color); 
+            color: var(--text-body); 
+        }
+        
+        /* Force Plotly Charts to be transparent to blend */
+        .js-plotly-plot .plotly .main-svg {
+            background-color: transparent !important;
+        }
+        
+        /* Streamlit Input Widgets Dark Styling */
+        div[data-baseweb="select"] > div, 
+        div[data-baseweb="input"] > div, 
+        div[data-baseweb="base-input"] {
+            background-color: #0F191E !important;
+            border-color: #20353B !important;
+            color: #ECFEFF !important;
+        }
+        
+        /* Dropdown options */
+        div[data-baseweb="popover"], div[data-baseweb="menu"] {
+            background-color: #162226 !important;
+            border-color: #20353B !important;
+        }
+        
+        input { color: #ECFEFF !important; }
+        
+        /* Fix Invisible Labels in Dark Mode */
+        label, .stMarkdown p, .stRadio label, .stCheckbox label, .stMultiSelect label, .stTextInput label, .stNumberInput label {
+            color: var(--text-body) !important;
+        }
+        
+        /* Specific Override for Radio/Checkbox Group Options */
+        div[role="radiogroup"] label p, 
+        div[data-baseweb="checkbox"] label p,
+        div[data-testid="stCheckbox"] label p {
+            color: var(--text-body) !important;
+        }
 
-# Load External CSS
-css_path = Path(__file__).parent / "assets" / "css" / "style.css"
-if css_path.exists():
-    load_css(str(css_path))
-else:
-    st.warning("CSS file not found. Styles may be missing.")
+        /* Fix Secondary Buttons (Export, View, etc.) - Make them Dark Teal */
+        button[kind="secondary"], 
+        button[data-testid="baseButton-secondary"],
+        a[data-testid="stDownloadButton"] {
+            background-color: #162226 !important;
+            color: #ECFEFF !important;
+            border: 1px solid #20353B !important;
+        }
+        
+        button[kind="secondary"]:hover, 
+        button[data-testid="baseButton-secondary"]:hover,
+        a[data-testid="stDownloadButton"]:hover {
+            border-color: #67E8F9 !important;
+            color: #67E8F9 !important;
+            background-color: #0F191E !important;
+        }
 
-# --- IMPORTS ---
+        /* Dialog/Modal Styling for Dark Mode */
+        div[role="dialog"],
+        div[data-testid="stDialog"] > div {
+            background-color: #162226 !important;
+            color: #ECFEFF !important;
+            border: 1px solid rgba(103, 232, 249, 0.2) !important; /* Subtle Cyan Tint */
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(13, 148, 136, 0.15) !important; /* Depth + Glow */
+            border-radius: 12px !important;
+        }
+        
+        div[role="dialog"] h2,
+        div[role="dialog"] h3,
+        div[role="dialog"] p,
+        div[role="dialog"] div,
+        div[role="dialog"] span,
+        div[role="dialog"] button[aria-label="Close"] {
+            color: #ECFEFF !important;
+        }
+        
+        /* Fix Close Button Icon specifically if needed */
+        button[aria-label="Close"] svg {
+            fill: #ECFEFF !important;
+            color: #ECFEFF !important;
+        }
+
+        /* HEADER STYLING FOR DARK MODE */
+        header[data-testid="stHeader"] {
+            background-color: var(--bg-color) !important;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* POPOVER DARK MODE SUPPORT */
+        /* POPOVER DARK MODE SUPPORT */
+        /* POPOVER DARK MODE SUPPORT - TARGETED */
+        [data-testid="stPopoverBody"] {
+            background-color: #162226 !important;
+            border: 1px solid #20353B !important;
+            min-width: 350px !important;
+        }
+        
+        /* Ensure text is visible in the container */
+        [data-testid="stPopoverBody"] > div {
+             color: #ECFEFF !important;
+        }
+
+        /* Re-assert input/select backgrounds inside popover just in case */
+        [data-testid="stPopoverBody"] input,
+        [data-testid="stPopoverBody"] div[data-baseweb="select"] > div {
+             background-color: #0F191E !important;
+             border-color: #20353B !important;
+        }
+
+        /* Attractive MultiSelect Tags in Dark Mode */
+        [data-testid="stPopoverBody"] span[data-baseweb="tag"] {
+            background-color: rgba(13, 148, 136, 0.3) !important; /* Teal transparent */
+            border: 1px solid #2DD4BF !important; /* Teal 400 */
+        }
+        [data-testid="stPopoverBody"] span[data-baseweb="tag"] span {
+            color: #CCFBF1 !important; /* Teal 100 */
+            font-weight: 600 !important;
+        }
+        
+        /* Fix Header Icons/Text Visibility */
+        header[data-testid="stHeader"] .st-emotion-cache-15w659t, /* Generic class catch (fragile but helper) */
+        header[data-testid="stHeader"] button,
+        header[data-testid="stHeader"] svg,
+        header[data-testid="stHeader"] span {
+            color: var(--text-body) !important;
+            fill: var(--text-body) !important;
+        }
+
+        /* Scrollbar styling for dark mode */
+        /* Force Scrollbar to prevent layout shift */
+        div[data-testid="stAppViewContainer"] {
+            overflow-y: scroll;
+        }
+
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: #0B1215; 
+        }
+        ::-webkit-scrollbar-thumb {
+          background: #20353B; 
+          border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #29454D; 
+        }
+        /* Sidebar Styling for Dark Mode */
+        section[data-testid="stSidebar"] {
+            background: #5F9598 !important; /* Muted Teal for Dark Mode */
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 2px 0 10px rgba(0,0,0,0.2);
+        }
+        
+        /* Force all text in sidebar to be visible */
+        section[data-testid="stSidebar"] .stMarkdown,
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] div {
+            color: var(--text-body) !important;
+        }
+        
+        section[data-testid="stSidebar"] h1, 
+        section[data-testid="stSidebar"] h2, 
+        section[data-testid="stSidebar"] h3 {
+            color: var(--text-title) !important;
+        }
+
+        /* Fix User Profile Text specifically if mostly bespoke HTML */
+        section[data-testid="stSidebar"] h3 {
+            color: #F8FAFC !important; /* Ensuring the profile name is bright white/slate-50 */
+        }
+
+        /* Sidebar specific scrollbar adjustments if needed */
+        section[data-testid="stSidebar"] ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        
+        /* File Uploader Uploaded File Name Fix */
+        [data-testid="stFileUploader"] div div div small,
+        [data-testid="stFileUploaderFileName"] {
+            color: #ECFEFF !important;
+        }
+        """
+
+    st.markdown(f'<style>{dark_css}{color_css}</style>', unsafe_allow_html=True)
+
+# Helper Functions (Loaders)
+
+
 # --- IMPORTS ---
 try:
     from views.auth_view import login_page
     from views.settings_view import render_settings
+    from views.input_view import render_input_page
+    from views import dashboard_view, search_view
     from controllers.data_loader import load_raw_data_v2, filter_data
-    from components.ui_components import view_error_details, view_alert_history, render_kpi, render_progress_bar
+    from components.ui_components import view_error_details, view_alert_history, render_kpi, render_progress_bar, view_analysis_history
+    import history_manager
 except ImportError:
     # Fallback for direct execution
     import sys
     sys.path.append(str(Path(__file__).parent))
     from views.auth_view import login_page
     from views.settings_view import render_settings
+    from views.input_view import render_input_page
+    from views import dashboard_view, search_view
     from controllers.data_loader import load_raw_data_v2, filter_data
-    from components.ui_components import view_error_details, view_alert_history, render_kpi, render_progress_bar
+    from components.ui_components import view_error_details, view_alert_history, render_kpi, render_progress_bar, view_analysis_history
+    import history_manager
 
 # --- Authentication UI ---
 # (Logic moved to views/auth_view.py)
 
+import extra_streamlit_components as stx
+
 def logout():
+    # Clear cookie
+    cookie_manager = stx.CookieManager(key="auth_cookie_manager")
+    try:
+        cookie_manager.delete("auth_username")
+    except KeyError:
+        pass # Cookie already gone
+    
     st.session_state.logged_in = False
     st.session_state.username = None
+    # Prevent immediate auto-login on next run
+    st.session_state['just_logged_out'] = True
+    
+    # Clear preferences on logout to avoid stale state for next user
+    if "theme_mode" in st.session_state: del st.session_state.theme_mode
+    if "primary_color" in st.session_state: del st.session_state.primary_color
+    st.rerun()
 
 # --- Helper Functions (Loaders) ---
 
@@ -172,6 +439,7 @@ def generate_json_report(df: pd.DataFrame) -> str:
     report["logs"] = export_df.to_dict(orient="records")
     
     return json.dumps(report, indent=2)
+
 
 
 # --- Main App ---
@@ -317,8 +585,8 @@ def render_filters(df: pd.DataFrame):
                     if 'timestamp' in temp_df.columns:
                         temp_df = temp_df[(temp_df['timestamp'] >= s_ts) & (temp_df['timestamp'] <= e_ts)]
                 
-                # Force a focused alert check on this specific view
-                alerts.check_alerts(temp_df, force=True)
+                # Force a focused alert check on this specific view (NO EMAIL)
+                alerts.check_alerts(temp_df, force=True, username=st.session_state.username, send_email=False)
 
                 # Extract top errors
                 if not temp_df.empty and 'message' in temp_df.columns and 'log_level' in temp_df.columns:
@@ -327,13 +595,19 @@ def render_filters(df: pd.DataFrame):
                          # Get top 5 messages
                          top_errors = err_df_temp['message'].value_counts().head(5).index.tolist()
 
-                # If we are looking for specific errors, we ignore the date range for the ALERT SEARCH
+                # Search alerts for this user
+                username = st.session_state.username
                 if top_errors:
-                    view_alert_history(None, None, top_errors)
+                    view_alert_history(None, None, top_errors, username=username)
                 else:
-                    view_alert_history(start, end, top_errors)
+                    view_alert_history(start, end, top_errors, username=username)
             except Exception as e:
                 st.error(f"Error accessing alert history: {e}")
+
+        st.markdown('<div style="height: 8px"></div>', unsafe_allow_html=True)
+
+        if st.button("Analysis History 📜", use_container_width=True):
+             view_analysis_history(st.session_state.get('username'))
 
         st.markdown('</div>', unsafe_allow_html=True)
 
@@ -349,10 +623,81 @@ def main():
         st.session_state.page = "dashboard"
     
     auth.init_db()
+    alerts.init_db()
+    history_manager.init_history_db()
+
+    # --- Session Persistence ---
+    # Instantiate CookieManager with consistent key
+    cookie_manager = stx.CookieManager(key="auth_cookie_manager")
+    
+    # Check for existing session in cookies if not logged in
+    # Note: cookie_manager.get_all() needs time/rerun to populate on first load. 
+    # If it returns None initially, we might show login, but next rerun it fixes.
+    # To mitigate flickering, we rely on the component's internal state sync.
+    cookies = cookie_manager.get_all()
+    
+    # Startup Sync: Give cookies a chance to load before showing login
+    if "startup_sync_done" not in st.session_state:
+        st.session_state.startup_sync_done = True
+        st.rerun()
+    
+    if not st.session_state.logged_in and cookies and 'auth_username' in cookies:
+        # Check if we explicitly logged out just now
+        if not st.session_state.get('just_logged_out'):
+            stored_user = cookies['auth_username']
+            # Restore session
+            st.session_state.logged_in = True
+            st.session_state.username = stored_user
+            st.session_state.user_email = auth.get_user_email(stored_user)
+            st.rerun()
+            
+    # Reset the logout flag if we reached here (meaning we are showing login page or already logged in)
+    if st.session_state.get('just_logged_out') and not st.session_state.logged_in:
+        # We are about to show login page, so it's safe to clear this for future restarts
+        # keeping it until successful login might be safer, but clearing it here ensures 
+        # that if they refresh the page manually later, auto-login can work again if cookie remains.
+        # But for now, let's just leave it or clear it. 
+        # If we clear it, a manual refresh might auto-login them again if cookie wasn't deleted.
+        # But logout() called delete(). So hopefully it's gone by next refresh with user interaction.
+        st.session_state['just_logged_out'] = False
 
     if not st.session_state.logged_in:
-        login_page()
+        login_page(cookie_manager)
         st.stop()
+    
+    # --- Theme State Initialization ---
+    if st.session_state.logged_in:
+        # Load preferences if not set in session (e.g. fresh reload)
+        if "theme_mode" not in st.session_state or "primary_color" not in st.session_state:
+            prefs = auth.get_preferences(st.session_state.username)
+            st.session_state.theme_mode = prefs.get("theme_mode", "Light")
+            st.session_state.primary_color = prefs.get("primary_color", "#0D9488")
+            
+        # Load External CSS (Now that theme_mode is guaranteed)
+        css_path = Path("src/dashboard/assets/css/style.css")
+        if css_path.exists():
+            load_css(str(css_path))
+            
+    # --- History Loading Logic ---
+    if st.session_state.get('trigger_history_load'):
+        try:
+            hist_id = st.session_state.get('load_history_id')
+            data_path = history_manager.get_analysis_data_path(hist_id)
+            if data_path and os.path.exists(data_path):
+                # Load parquet
+                df = pd.read_parquet(data_path)
+                st.session_state['log_data'] = df
+                st.session_state['data_ready'] = True
+                st.session_state['viewing_history'] = True
+                st.session_state['history_record_id'] = hist_id
+                st.toast("Historical Analysis Loaded", icon="📜")
+            else:
+                st.error("Failed to load historical data. details not found.")
+        except Exception as e:
+            st.error(f"Error loading history: {e}")
+        
+        # Reset trigger
+        st.session_state.trigger_history_load = False
     
     # Sidebar: User Profile & Actions
     with st.sidebar:
@@ -361,17 +706,54 @@ def main():
             <div style="width: 64px; height: 64px; background: #0D9488; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 12px auto;">
                 {st.session_state.get('username', 'U')[0].upper()}
             </div>
-            <h3 style="margin: 0; color: #F8FAFC;">{st.session_state.get('username', 'User')}</h3>
+            <h3 style="margin: 0; color: var(--text-title);">{st.session_state.get('username', 'User')}</h3>
             <p style="margin: 0; color: #94A3B8; font-size: 0.8rem;">Administrator</p>
         </div>
         <hr style="border-color: #334155;">
         """, unsafe_allow_html=True)
         
+        # Theme Toggle
+        current_theme = st.session_state.get("theme_mode", "Light")
+        new_theme = "Dark" if current_theme == "Light" else "Light"
+        btn_label = "Dark Mode 🌙" if current_theme == "Light" else "Light Mode ☀️"
+        
+        if st.button(btn_label, use_container_width=True):
+            st.session_state.theme_mode = new_theme
+            # Persist
+            if st.session_state.username:
+                auth.update_preferences(st.session_state.username, new_theme, st.session_state.get("primary_color", "#0D9488"))
+            st.rerun()
+            
+        if st.button("Analysis History 📜", use_container_width=True):
+            view_analysis_history(st.session_state.get('username'))
+            
+        st.markdown('<div style="height: 12px"></div>', unsafe_allow_html=True)
+
+        if st.button("🔍 Search Logs", use_container_width=True, type="secondary" if st.session_state.page != "search" else "primary"):
+            st.session_state.page = "search"
+            st.rerun()
+        
+        if st.button("New Analysis 🔄", use_container_width=True):
+            st.session_state.data_ready = False
+            st.session_state['log_data'] = None
+            st.session_state['viewing_history'] = False
+            st.session_state.page = "dashboard"
+            st.rerun()
+            
         st.button("Logout", on_click=logout, type="secondary", use_container_width=True)
 
     # --- Navigation Logic ---
+    if "data_ready" not in st.session_state:
+        st.session_state.data_ready = False
+
     if st.session_state.page == "settings":
         render_settings()
+    elif st.session_state.page == "search":
+        # Pass raw df to search view (it handles its own isolation)
+        data_to_pass = st.session_state.get('log_data')
+        search_view.render_search_view(data_to_pass if data_to_pass is not None else pd.DataFrame())
+    elif not st.session_state.data_ready:
+        render_input_page()
     else:
         # --- Dashboard View ---
         
@@ -411,15 +793,36 @@ def main():
         col_main, col_filters = st.columns([3.5, 1])
     
         # -- Data Processing --
-        df = load_raw_data_v2()
+        # -- Data Processing --
+        # Using data from session state (loaded via Input Page)
+        df = st.session_state.get('log_data', pd.DataFrame())
+        
+        if df.empty:
+            # Fallback if something went wrong
+            st.error("No data available. Please upload a file.")
+            st.session_state.data_ready = False
+            if st.button("Return to Upload"):
+                st.rerun()
+            st.stop()
     
         # Initialize and Check Alerts
-        alerts.init_db()
+        # Initialize and Check Alerts
+        # Initialize and Check Alerts
+        
         user_email = st.session_state.get('user_email')
-        new_alerts = alerts.check_alerts(df, target_email=user_email)
-        if new_alerts:
-            for alert in new_alerts:
-                st.toast(f"⚠️ {alert['message']}")
+        
+        # Optimize: Only check alerts if data has changed or not checked yet
+        current_count = len(df)
+        last_count = st.session_state.get('last_alert_check_count', -1)
+        
+        if current_count != last_count:
+            # Skip new alert generation if examining historical data
+            if not st.session_state.get('viewing_history'):
+                new_alerts = alerts.check_alerts(df, target_email=user_email, username=st.session_state.username)
+                if new_alerts:
+                    for alert in new_alerts:
+                        st.toast(f"⚠️ {alert['message']}")
+            st.session_state.last_alert_check_count = current_count
         
         with col_filters:
             time_range, selected_levels = render_filters(df)
@@ -429,276 +832,8 @@ def main():
         filtered_df = filter_data(df, time_range, search_query, selected_levels, "All Services")
     
         
-        # KPIs
-        def calculate_metrics(data_df):
-            if data_df.empty: return 0, 0, 0, 0
-            total = len(data_df)
-            errs = len(data_df[data_df['log_level'] == 'ERROR']) if 'log_level' in data_df.columns else 0
-            warns = len(data_df[data_df['log_level'] == 'WARN']) if 'log_level' in data_df.columns else 0
-            rate = (errs / total * 100) if total > 0 else 0
-            return total, errs, warns, rate
-    
-        # 1. Current Period Metrics
-        curr_total, curr_err, curr_warn, curr_rate = calculate_metrics(filtered_df)
-    
-        # 2. Previous Period Metrics (Trend)
-        prev_total, prev_err, prev_warn, prev_rate = 0, 0, 0, 0
-        has_trend = False
-        
-        # Trend calculation disabled per user request (incorrect values in Custom Range)
-        # if time_range and len(time_range) == 2:
-        #     start_date, end_date = time_range
-        #     # Calculate previous period
-        #     duration = end_date - start_date
-        #     prev_end = start_date - timedelta(days=1)
-        #     prev_start = prev_end - duration
-        #     prev_range = (prev_start, prev_end)
-        #     
-        #     # Filter for previous period
-        #     prev_df = filter_data(df, prev_range, search_query, selected_levels, "All Services")
-        #     prev_total, prev_err, prev_warn, prev_rate = calculate_metrics(prev_df)
-        #     has_trend = True
-    
-    
-        def format_trend(curr, prev, is_rate=False):
-            if not has_trend or prev == 0:
-                return "", ""
-            
-            diff = curr - prev
-            if is_rate:
-                 # For rate difference, just show absolute change in percentage points?
-                 # Or relative? Let's do absolute diff for rate (e.g. +1.2%)
-                 pass
-                 
-            pct = (diff / prev * 100)        
-            arrow = "↗" if diff > 0 else "↘" if diff < 0 else "−"
-            sign = "+" if diff > 0 else ""
-            return arrow, f"{sign}{pct:.0f}%"
-    
-        # Calculate trends
-        t1_arrow, t1_val = format_trend(curr_total, prev_total)
-        t2_arrow, t2_val = format_trend(curr_err, prev_err)
-        t3_arrow, t3_val = format_trend(curr_warn, prev_warn)
-        t4_arrow, t4_val = format_trend(curr_rate, prev_rate, is_rate=True)
-    
-        with col_main:
-            # KPI Row
-            k1, k2, k3, k4 = st.columns(4)
-            with k1: render_kpi("Total Logs", f"{curr_total:,}", "logs", "#0D9488", "📝", t1_arrow, t1_val) # Primary Teal
-            with k2: render_kpi("Total Errors", f"{curr_err:,}", "errs", "#EF4444", "🚨", t2_arrow, t2_val) # Red
-            with k3: render_kpi("Warnings", f"{curr_warn:,}", "warns", "#EAB308", "⚠️", t3_arrow, t3_val) # Amber
-            with k4: render_kpi("Error Rate", f"{curr_rate:.2f}%", "rate", "#6366F1", "📉", t4_arrow, t4_val) # Indigo
-    
-            st.markdown("<br>", unsafe_allow_html=True)
-    
-            # Charts Row
-            c1, c2 = st.columns([2, 1])
-            
-            with c1:
-                st.markdown('<div class="chart-container">', unsafe_allow_html=True)
-                # Header with controls
-                h_col1, h_col2 = st.columns([3, 1])
-                with h_col1:
-                    st.markdown("""
-    <div class="chart-header" style="margin-bottom: 0;">
-    <div class="chart-title">Error Trends</div>
-    </div>
-    """, unsafe_allow_html=True)
-                with h_col2:
-                    # Granularity selector
-                    default_index = 1
-                    if not filtered_df.empty and 'timestamp' in filtered_df.columns:
-                         try:
-                             days_diff = (filtered_df['timestamp'].max() - filtered_df['timestamp'].min()).days
-                             if days_diff > 30:
-                                 default_index = 2
-                         except: pass
-                    
-                    granularity = st.selectbox(
-                        "Granularity", 
-                        ["Minute", "Hour", "Day", "Week", "Month"], 
-                        index=default_index,
-                        label_visibility="collapsed"
-                    )
-                
-                # Map friendly names to pandas offsets (Fixing 'M' deprecation)
-                offset_map = { "Minute": "T", "Hour": "h", "Day": "D", "Week": "W", "Month": "ME" }
-                resample_rule = offset_map.get(granularity, "h")
-    
-                # Trend Chart
-                if not filtered_df.empty and 'timestamp' in filtered_df.columns:
-                    # Prepare Data
-                    error_data = pd.DataFrame()
-                    warning_data = pd.DataFrame()
-                    
-                    # Errors
-                    err_df = filtered_df[filtered_df['log_level'] == 'ERROR'].copy()
-                    err_df = err_df.dropna(subset=['timestamp']) # Ensure valid time for chart
-                    if not err_df.empty:
-                        error_data = err_df.set_index('timestamp').resample(resample_rule).size().reset_index(name='count')
-                        error_data = error_data[error_data['count'] > 0]
-                    
-                    # Warnings
-                    
-                    # Warnings
-                    warn_df = filtered_df[filtered_df['log_level'] == 'WARN'].copy()
-                    warn_df = warn_df.dropna(subset=['timestamp']) # Ensure valid time for chart
-                    if not warn_df.empty:
-                        warning_data = warn_df.set_index('timestamp').resample(resample_rule).size().reset_index(name='count')
-                        # Filter out zero values
-                        warning_data = warning_data[warning_data['count'] > 0]
-    
-                    if not error_data.empty or not warning_data.empty:
-                        fig = go.Figure()
-    
-                        # Add Warnings Trace (Amber)
-                        if not warning_data.empty:
-                            fig.add_trace(go.Scatter(
-                                x=warning_data['timestamp'], 
-                                y=warning_data['count'],
-                                name='Warnings',
-                                mode='lines+markers',
-                                line=dict(color='#F59E0B', width=2, shape='linear'), # Linear prevents negative interpolation overshoot
-                                marker=dict(size=8, color='#F59E0B', symbol='circle'),
-                                fill='tozeroy',
-                                fillcolor='rgba(245, 158, 11, 0.1)',
-                                hovertemplate='<b>%{x}</b><br>Warnings: %{y}<extra></extra>'
-                            ))
-    
-                        # Add Errors Trace (Red) - On top
-                        if not error_data.empty:
-                            fig.add_trace(go.Scatter(
-                                x=error_data['timestamp'], 
-                                y=error_data['count'],
-                                name='Errors',
-                                mode='lines+markers',
-                                line=dict(color='#EF4444', width=3, shape='linear'), # Linear prevents negative interpolation overshoot
-                                marker=dict(size=8, color='#EF4444', symbol='circle'),
-                                fill='tozeroy',
-                                fillcolor='rgba(239, 68, 68, 0.15)',
-                                hovertemplate='<b>%{x}</b><br>Errors: %{y}<extra></extra>'
-                            ))
-    
-                        fig.update_layout(
-                            title=dict(
-                                text="Error & Warning Trends",
-                                font=dict(size=14, color='#1E293B'),
-                                x=0
-                            ),
-                            legend=dict(
-                                orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1
-                            ),
-                            paper_bgcolor='rgba(0,0,0,0)',
-                            plot_bgcolor='rgba(0,0,0,0)',
-                            margin=dict(l=0, r=0, t=40, b=0),
-                            xaxis=dict(
-                                showgrid=True, 
-                                gridcolor='#F1F5F9', 
-                                title=None, 
-                                tickfont=dict(color='#94A3B8')
-                            ),
-                            yaxis=dict(
-                                showgrid=True, 
-                                gridcolor='#F8FAFC', 
-                                title=None, 
-                                tickfont=dict(color='#94A3B8')
-                            ),
-                            height=320,
-                            hovermode="x unified"
-                        )
-                        st.plotly_chart(fig, config={'displayModeBar': False}, width="stretch")
-                    else:
-                        st.info("No data for selected period")
-                else:
-                     # Empty state instead of mock data
-                     st.markdown('<div style="height:280px; display:flex; align-items:center; justify-content:center; color:#94A3B8;">No Data Available</div>', unsafe_allow_html=True)
-    
-                st.markdown('</div>', unsafe_allow_html=True)
-                
-            with c2:
-                st.markdown('<div class="chart-container">', unsafe_allow_html=True)
-                st.markdown('<div class="chart-title" style="margin-bottom:20px;">Distribution</div>', unsafe_allow_html=True)
-                
-                # Donut Chart for Levels
-                levels_data = pd.DataFrame({
-                    'Level': ['INFO', 'WARN', 'ERROR'],
-                    'Count': [curr_total - curr_err - curr_warn, curr_warn, curr_err]
-                })
-                colors = ['#0D9488', '#EAB308', '#EF4444'] # Teal, Amber, Red
-                
-                if curr_total > 0:
-                    fig_donut = go.Figure(data=[go.Pie(
-                        labels=levels_data['Level'],
-                        values=levels_data['Count'],
-                        hole=.6,
-                        marker=dict(colors=colors),
-                        textinfo='none' # Hide text on chart, rely on hover or legend
-                    )])
-                    fig_donut.update_layout(
-                        paper_bgcolor='rgba(0,0,0,0)',
-                        plot_bgcolor='rgba(0,0,0,0)',
-                        margin=dict(l=0, r=0, t=0, b=0),
-                        showlegend=True,
-                        legend=dict(orientation="h", yanchor="bottom", y=-0.2, xanchor="center", x=0.5),
-                        height=280
-                    )
-                    st.plotly_chart(fig_donut, config={'displayModeBar': False}, width="stretch")
-                else:
-                     st.markdown('<div style="height:280px; display:flex; align-items:center; justify-content:center; color:#94A3B8;">No Data</div>', unsafe_allow_html=True)
-                
-                st.markdown('</div>', unsafe_allow_html=True)
-    
-            # Bottom Section: Top Errors
-            st.markdown('<div class="chart-container">', unsafe_allow_html=True)
-            st.markdown('<div class="chart-title" style="margin-bottom:20px;">Top Frequent Errors</div>', unsafe_allow_html=True)
-            
-            if not filtered_df.empty and 'message' in filtered_df.columns:
-                # Calculate top errors dynamically
-                error_data = filtered_df[filtered_df['log_level'] == 'ERROR']
-                if not error_data.empty:
-                     error_counts = error_data['message'].value_counts().head(5)
-                     max_val = error_counts.max()
-                     
-                     for idx, (message, count) in enumerate(error_counts.items()):
-                         # Grid Layout for Custom Card
-                         # Use columns to mimic the card structure since we can't put arbitrary HTML containers around streamlit widgets easily
-                         # We will use styles to make the container LOOK like a card.
-                         
-                         with st.container():
-                             # Custom HTML wrapper for visual card style is hard with interactive buttons inside.
-                             # Instead, we rely on the clean look of the columns and a bottom separator.
-                             
-                             c1, c2, c3 = st.columns([0.8, 4, 1])
-                             
-                             with c1:
-                                 # Badge
-                                 st.markdown('<div class="sev-badge error">CRITICAL</div>', unsafe_allow_html=True)
-                                 
-                             with c2:
-                                 # Message & Progress
-                                 pct = (count / max_val * 100) if max_val > 0 else 0
-                                 st.markdown(f'''
-                                     <div class="err-msg-box" title="{message}">{message}</div>
-                                     <div class="err-meta">Last seen: Just now &bull; Service: Auth</div>
-                                     <div class="err-bar-bg"><div class="err-bar-fill" style="width: {pct}%; background-color: #EF4444;"></div></div>
-                                 ''', unsafe_allow_html=True)
-                                 
-                             with c3:
-                                 # Count & Action
-                                 st.markdown(f'<div style="text-align:right; font-weight:700; font-size:1.1rem; color:#1E293B;">{count}</div>', unsafe_allow_html=True)
-                                 if st.button("View", key=f"btn_err_{idx}", type="secondary", use_container_width=True):
-                                     # Get examples for this error
-                                     examples = error_data[error_data['message'] == message]
-                                     view_error_details(message, count, examples)
-                             
-                             st.markdown('<div style="height: 12px;"></div>', unsafe_allow_html=True) # Spacer
-    
-                else:
-                    st.info("No errors found in the current selection.")
-            else:
-                 st.markdown('<div style="color:#94A3B8; padding: 20px 0;">No data to analyze.</div>', unsafe_allow_html=True)
-                
-            st.markdown('</div>', unsafe_allow_html=True)
+        # Render Dashboard View
+        dashboard_view.render_dashboard(filtered_df, container=col_main)
 
 if __name__ == "__main__":
     main()
